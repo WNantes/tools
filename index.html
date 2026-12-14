@@ -30,6 +30,11 @@
 						<input style="width: 50%;" type="text" id="searchInput" placeholder="Buscar no AlternativeTo">
 						<button type="submit">Buscar</button>
 					</form>
+					<br/>
+					<label for="buscaPagina">Buscar nesta página:</label>
+					<input id="buscaPagina" type="search" placeholder="Digite um termo">
+					<p id="resultadoBusca" aria-live="polite"></p>
+					
   <script>
     document
       .getElementById("searchForm")
@@ -587,6 +592,84 @@ Get-AppXPackage -AllUsers | Foreach {Add-AppxPackage -DisableDevelopmentMode -Re
 			botao.innerHTML = "+";
 		}
 	}
+</script>
+<script>
+  const campoBusca = document.getElementById("buscaPagina");
+  const resultado = document.getElementById("resultadoBusca");
+  const area = document.body;
+
+  function removerDestaques() {
+    area.querySelectorAll("mark.destaque-busca").forEach((marca) => {
+      marca.replaceWith(document.createTextNode(marca.textContent));
+    });
+    area.normalize();
+  }
+
+  campoBusca.addEventListener("input", () => {
+    removerDestaques();
+
+    const termo = campoBusca.value.trim();
+    if (!termo) {
+      resultado.textContent = "";
+      return;
+    }
+
+    const nos = document.createTreeWalker(
+      area,
+      NodeFilter.SHOW_TEXT,
+      {
+        acceptNode(no) {
+          const pai = no.parentElement;
+
+          // Não busca no próprio campo, nem em código ou conteúdo oculto.
+          if (
+            !pai ||
+            pai.closest("#buscaPagina, #resultadoBusca, script, style, noscript, mark")
+          ) {
+            return NodeFilter.FILTER_REJECT;
+          }
+
+          return no.nodeValue.toLocaleLowerCase().includes(termo.toLocaleLowerCase())
+            ? NodeFilter.FILTER_ACCEPT
+            : NodeFilter.FILTER_REJECT;
+        }
+      }
+    );
+
+    const encontrados = [];
+    while (nos.nextNode()) encontrados.push(nos.currentNode);
+
+    let total = 0;
+    const escaparRegex = termo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(escaparRegex, "gi");
+
+    for (const no of encontrados) {
+      const texto = no.nodeValue;
+      const fragmento = document.createDocumentFragment();
+      let inicio = 0;
+
+      for (const ocorrencia of texto.matchAll(regex)) {
+        const indice = ocorrencia.index;
+
+        fragmento.append(document.createTextNode(texto.slice(inicio, indice)));
+
+        const marca = document.createElement("mark");
+        marca.className = "destaque-busca";
+        marca.textContent = ocorrencia[0];
+        fragmento.append(marca);
+
+        inicio = indice + ocorrencia[0].length;
+        total++;
+      }
+
+      fragmento.append(document.createTextNode(texto.slice(inicio)));
+      no.replaceWith(fragmento);
+    }
+
+    resultado.textContent = total
+      ? `${total} ocorrência(s) destacada(s).`
+      : "Nenhuma ocorrência encontrada.";
+  });
 </script>
 </body>
 </html>
